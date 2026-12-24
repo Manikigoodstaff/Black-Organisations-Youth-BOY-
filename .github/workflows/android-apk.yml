@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   android-apk:
@@ -40,3 +41,32 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
+
+      - name: Open GitHub issue when Android build fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "Android APK build failed - run #$RUN_NUMBER" \
+            --body "$(cat <<EOF
+          ## BOY Governance Android build failed
+
+          GitHub Actions could not complete the Android APK build.
+
+          - **Run:** [View failed workflow]($RUN_URL)
+          - **Run number:** $RUN_NUMBER
+          - **Branch:** $BRANCH_NAME
+          - **Commit:** $COMMIT_SHA
+
+          ### Next step
+          Open the workflow run above, inspect the first failed step and its logs, correct the reported issue, then run the workflow again.
+
+          This issue was created automatically by the Android build workflow.
+          EOF
+          )"
