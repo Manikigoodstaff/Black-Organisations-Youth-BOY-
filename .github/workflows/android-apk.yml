@@ -1,4 +1,4 @@
-name: Build BOY Governance Android APK
+name: Build BOY Governance Android Release APK
 
 on:
   workflow_dispatch:
@@ -31,17 +31,24 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Build installable debug APK
+      - name: Build standalone release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload Android APK
+      - name: Verify JavaScript bundle is packaged
+        working-directory: android
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle|assets/.+bundle'
+      
+      - name: Upload standalone Android release APK
         uses: actions/upload-artifact@v4
         with:
-          name: boy-governance-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: boy-governance-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -56,11 +63,11 @@ jobs:
         run: |
           gh issue create \
             --repo "${{ github.repository }}" \
-            --title "Android APK build failed - run #$RUN_NUMBER" \
+            --title "Android release APK build failed - run #$RUN_NUMBER" \
             --body "$(cat <<EOF
-          ## BOY Governance Android build failed
+          ## BOY Governance Android release build failed
 
-          GitHub Actions could not complete the Android APK build.
+          GitHub Actions could not complete the standalone Android release APK build.
 
           - **Run:** [View failed workflow]($RUN_URL)
           - **Run number:** $RUN_NUMBER
@@ -70,6 +77,6 @@ jobs:
           ### Next step
           Inspect the first failed step in the workflow logs, correct the reported issue, and run the workflow again.
 
-          This issue was created automatically by the Android build workflow.
+          This issue was created automatically by the workflow.
           EOF
           )"
